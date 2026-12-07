@@ -30,6 +30,14 @@ AES-ECB-PKCS7/
 
 ---
 
+## 🧰 系统要求
+
+- iOS：Demo 工程部署目标 iOS 7.1，支持 iPhone / iPad；库本身仅依赖系统 `Security.framework` 与 `CommonCrypto`，无第三方依赖
+- Xcode：Demo 工程最后以 Xcode 5.1 时代工具链保存，现代 Xcode 打开会提示升级工程设置
+- 集成方式：直接拖入源码文件，无 CocoaPods / Swift Package Manager 支持
+
+---
+
 ## 🚀 快速集成
 
 将以下文件直接拖入你的 iOS 项目中：
@@ -41,16 +49,37 @@ AES-ECB-PKCS7/
 
 ---
 
+## 📖 API 一览
+
+高层 API（`AESenAndDe`，密钥取 `AESenAndDe.m` 里的 `#define kKey`，方法本身无 key 参数）：
+
+| 方法 | 输入 → 输出 | 说明 |
+|---|---|---|
+| `+ (NSString *)En_AESandBase64EnToString:(NSString *)str;` | NSString → Base64 密文 NSString | 字符串加密 |
+| `+ (NSData *)En_AESandBase64ToData:(NSString *)str;` | NSString → Base64 密文 NSData | 字符串加密，密文为 Data |
+| `+ (NSString *)De_Base64andAESDeToString:(NSString *)str;` | Base64 密文 NSString → 明文 NSString | 解密为字符串 |
+| `+ (NSData *)De_Base64andAESToData:(NSString *)str;` | Base64 密文 NSString → 明文 NSData | 解密为 Data |
+| `+ (NSDictionary *)De_Base64andAESToDictionary:(NSString *)str;` | Base64 密文 NSString → NSDictionary（解密后为 JSON 时） | 解密并解析 JSON |
+
+底层 API（`FBEncryptorAES`，自带 key 参数，AES-128-ECB-PKCS7）：
+
+| 方法 | 输入 → 输出 |
+|---|---|
+| `+ (NSData *)encryptData:(NSData *)data key:(NSData *)key;` | 明文 NSData + 16 字节 key → 密文 NSData |
+| `+ (NSData *)decryptData:(NSData *)data key:(NSData *)key;` | 密文 NSData + 16 字节 key → 明文 NSData |
+
+---
+
 ## 💡 使用说明
 
 ### 1. 配置密钥 (Key)
 
-在使用前，请修改 `AESenAndDe.m` 中的密钥定义（默认 AES-128 密钥长度为 16 字节）：
+在使用前，请务必将 `AESenAndDe.m` 中定义的默认 `kKey` 替换为你自己的密钥（AES-128 密钥长度为 16 字节）：
 
 ```objc
 // AESenAndDe.m
 #warning 注意修改每个项目不同的 key 值
-#define kKey @"your-16-byte-key" // 请替换为你自己的加密密钥
+#define kKey @"<your-16-byte-key>" // 务必替换为你自己的加密密钥
 ```
 
 ### 2. 引入头文件
@@ -73,6 +102,19 @@ NSLog(@"加密后的 Base64 字符串: %@", cipherText);
 #### 字符串加密为 Base64 NSData
 ```objc
 NSData *cipherData = [AESenAndDe En_AESandBase64ToData:plainText];
+```
+
+#### 字典加密（先转 JSON 字符串再加密）
+`AESenAndDe` 没有直接加密 `NSDictionary` 的方法，字典先转 JSON 字符串再加密，解密时一步回字典：
+
+```objc
+// 字典先转 JSON 字符串，再加密
+NSDictionary *payload = @{@"user": @"xiaodong", @"score": @100};
+NSData *jsonData = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+NSString *jsonString = [[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding];
+NSString *cipherText = [AESenAndDe En_AESandBase64EnToString:jsonString];
+// 解密时一步回字典
+NSDictionary *dict = [AESenAndDe De_Base64andAESToDictionary:cipherText];
 ```
 
 ### 4. 解密示例 (Decryption)
@@ -130,4 +172,4 @@ NSData *decryptedData = [FBEncryptorAES decryptData:encryptedData key:keyData];
 
 ## 📄 开源协议
 
-本项目基于 MIT 协议开源，详情请参阅源码文件头说明。
+本项目基于 MIT 协议开源，详情请参阅源码文件头说明。捆绑的 GTMBase64 遵循 Apache License 2.0。
